@@ -1,0 +1,46 @@
+name: Improvement request
+description: Suggest a new feature or a change to how Lantern works
+title: "[Improvement] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for helping make Lantern better. Tell us what you want and why it matters to you.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The situation or annoyance behind the request.
+      placeholder: When I have several chats waiting, I can't tell which one asked first.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like Lantern to do?
+      placeholder: Sort waiting chats by how long they have been waiting.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Window / list
+        - Expanded output
+        - Tray icon and menu
+        - Statuses and timing
+        - Installation
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I'd like to open a pull request for this myself

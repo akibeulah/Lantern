@@ -1,0 +1,48 @@
+name: Bug report
+description: Something in Lantern is wrong or broken
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      placeholder: A chat stayed orange after it finished.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start a chat in VS Code
+        2. Press Esc while it is working
+        3. ...
+  - type: input
+    id: lantern-version
+    attributes:
+      label: Lantern version
+      description: Right-click the tray icon, then About.
+      placeholder: 1.0.0
+  - type: input
+    id: claude-version
+    attributes:
+      label: Claude Code version and surface
+      placeholder: 2.1.332, VS Code extension
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2
+  - type: textarea
+    id: logs
+    attributes:
+      label: Hook error log
+      description: Contents of %USERPROFILE%\.claude\lantern\hook-errors.log, if it exists.
+      render: text

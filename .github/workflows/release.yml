@@ -1,0 +1,35 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        shell: powershell
+        run: ./build.ps1
+
+      - name: Test
+        shell: powershell
+        run: ./tests/run-tests.ps1
+
+      - name: Package
+        shell: powershell
+        run: |
+          $pkg = Join-Path $env:RUNNER_TEMP 'Lantern'
+          New-Item -ItemType Directory -Force $pkg | Out-Null
+          Copy-Item bin/Lantern.exe, install.ps1, uninstall.ps1, README.md, LICENSE $pkg
+          Compress-Archive -Path "$pkg/*" -DestinationPath "Lantern-${{ github.ref_name }}.zip"
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: Lantern-${{ github.ref_name }}.zip
+          generate_release_notes: true

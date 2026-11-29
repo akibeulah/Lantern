@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Windows PowerShell 5.1 on purpose: it is what end users run install.ps1 with.
+      - name: Build
+        id: build
+        shell: powershell
+        run: ./build.ps1 *>&1 | Tee-Object -FilePath build.log
+
+      - name: Test
+        id: test
+        if: steps.build.outcome == 'success'
+        shell: powershell
+        run: ./tests/run-tests.ps1 *>&1 | Tee-Object -FilePath test.log
+
+      - name: Upload Lantern.exe
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lantern-${{ github.event.pull_request.head.sha || github.sha }}
+          path: bin/Lantern.exe
+          retention-days: 14
+
+      - name: Comment on pull request
+        if: always() && github.event_name == 'pull_request'
+        continue-on-error: true # pull requests from forks get a read-only token
+        uses: actions/github-script@v7
+        env:
+          BUILD: ${{ steps.build.outcome }}
+          TEST: ${{ steps.test.outcome }}
+        with:
+          script: |
+            const fs = require('fs');
+            // Tee-Object in Windows PowerShell writes UTF-16 LE with a BOM
+            const read = f => {
+              if (!fs.existsSync(f)) return '';
+              const b = fs.readFileSync(f);
+              return b[0] === 0xFF && b[1] === 0xFE ? b.toString('utf16le').slice(1) : b.toString('utf8');
+            };
+            const tail = (s, n) => s.trim().split(/\r?\n/).slice(-n).join('\n');
+            const icon = o => ({ success: '✅', failure: '❌', skipped: '⏭️', cancelled: '⚪' }[o] || '❔');
+            const build = process.env.BUILD, test = process.env.TEST;
+            const testLog = read('test.log');
+            const summary = (testLog.match(/^\d+ passed, \d+ failed\s*$/m) || ['no test summary'])[0].trim();
+            const failures = testLog.split(/\r?\n/).filter(l => /^\s+FAIL\s/.test(l));
+            const sha = context.payload.pull_request.head.sha.substring(0, 7);
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const marker = '<!-- lantern-ci -->';
+
+            let body = `${marker}\n### Lantern CI\n\n| Step | Result |\n|---|---|\n`;
+            body += `| Build | ${icon(build)} ${build} |\n`;
+            body += `| Tests | ${icon(test)} ${test}${test === 'skipped' ? '' : ` (${summary})`} |\n\n`;
+            if (build !== 'success') {
+              body += `<details open><summary>Build log</summary>\n\n\`\`\`\n${tail(read('build.log'), 40)}\n\`\`\`\n</details>\n\n`;
+            }
+            if (failures.length) {
+              body += `**Failing tests**\n\n\`\`\`\n${failures.join('\n')}\n\`\`\`\n\n`;
+            }
+            if (build === 'success') {
+              body += `To try this change, download \`Lantern.exe\` from the [run artifacts](${run}), close Lantern from its tray menu and run the new exe.\n\n`;
+            }
+            body += `Commit \`${sha}\` · [full run](${run})`;
+
+            const { data: comments } = await github.rest.issues.listComments({ ...context.repo, issue_number: context.issue.number, per_page: 100 });
+            const existing = comments.find(c => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ ...context.repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });
+            }
